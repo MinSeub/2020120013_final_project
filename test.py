@@ -1,0 +1,121 @@
+from pathlib import Path
+
+import config
+import main
+import pytest
+
+
+# 공부시간을 선택하면 해당 설정을 반환하는지 확인한다.
+def test_config_uses_study_time_settings(monkeypatch):
+    monkeypatch.setattr(config, "사용할_도메인", "공부시간")
+    설정 = config.설정()
+
+    assert 설정["이름"] == "공부시간"
+    assert 설정["파일"] == "data/공부시간.csv"
+    assert 설정["날짜열"] == "날짜"
+    assert 설정["분류열"] == "과목"
+    assert 설정["수치열"] == "시간"
+    assert 설정["단위"] == "분"
+    assert 설정["최댓값"] == 600
+
+
+# 등록되지 않은 도메인을 선택하면 FileNotFoundError가 발생하는지 확인한다.
+def test_config_raises_file_not_found_error(monkeypatch):
+    monkeypatch.setattr(config, "사용할_도메인", "")
+
+    with pytest.raises(FileNotFoundError):
+        config.설정()
+
+
+# 정상 CSV를 읽으면 딕셔너리 목록을 반환하는지 확인한다.
+def test_read_returns_rows_from_csv():
+    경로 = Path(__file__).resolve().parent / "data" / "공부시간.csv"
+    행들 = main.읽기(경로)
+
+    assert isinstance(행들, list)
+    assert 행들
+    assert isinstance(행들[0], dict)
+    assert {"날짜", "과목", "시간"} <= 행들[0].keys()
+
+
+# 파일이 실제로 없는 경로에서 FileNotFoundError가 발생하는지 확인한다.
+def test_read_raises_file_not_found_error(tmp_path):
+    경로 = tmp_path / "missing.csv"
+    assert not 경로.exists()
+
+    with pytest.raises(FileNotFoundError):
+        main.읽기(경로)
+
+
+# 과목 별칭은 표준 이름으로, 그 외 과목은 앞뒤 공백만 제거되는지 확인한다.
+@pytest.mark.parametrize(
+    ("입력", "기대값"),
+    [
+        ("물 리", "물리"),
+        ("English", "영어"),
+        ("영 어", "영어"),
+        ("math", "수학"),
+        ("수학 ", "수학"),
+        ("Programming", "프로그래밍"),
+        ("  사회 과학  ", "사회 과학"),
+    ],
+)
+def test_normalize_subject_aliases(입력, 기대값):
+    assert main.표준화_분류(입력) == 기대값
+
+
+# 잘못된 시간은 버리고, 경계값 0과 600은 남기는지 확인한다.
+def test_cleaning_counts_invalid_rows_and_keeps_boundaries():
+    설정 = {
+        "날짜열": "날짜",
+        "분류열": "과목",
+        "수치열": "시간",
+        "최댓값": 600,
+    }
+    행들 = [
+        {"날짜": "2026-01-01", "과목": "English", "시간": "0"},
+        {"날짜": "2026-01-02", "과목": "Programming", "시간": "600"},
+        {"날짜": "2026-01-03", "과목": "수학", "시간": ""},
+        {"날짜": "2026-01-04", "과목": "수학", "시간": "abc"},
+        {"날짜": "2026-01-05", "과목": "수학", "시간": "-1"},
+        {"날짜": "2026-01-06", "과목": "수학", "시간": "601"},
+    ]
+
+    남김, 버림 = main.정제(행들, 설정)
+
+    assert 남김 == [
+        ("2026-01-01", "영어", 0),
+        ("2026-01-02", "프로그래밍", 600),
+    ]
+    assert 버림 == {
+        "수치가 비어 있음": 1,
+        "숫자가 아님": 1,
+        "범위 밖": 2,
+    }
+
+
+# 분류별 합계·건수·최댓값과 전체 평균을 출력하는지 확인한다.
+def test_analysis_prints_summary(capsys):
+    남김 = [
+        ("2026-01-01", "수학", 100),
+        ("2026-01-02", "수학", 200),
+        ("2026-01-03", "영어", 50),
+    ]
+
+    main.분석하고_출력하기(남김, {"단위": "분"})
+    출력 = capsys.readouterr().out
+
+    assert "[분류별 합계]" in 출력
+    assert "[분류별 건수]" in 출력
+    assert "[분류별 최댓값]" in 출력
+    assert "300" in 출력
+    assert "2 건" in 출력
+    assert "200 분" in 출력
+    assert "전체 평균: 116.7 분" in 출력
+
+
+# 분석할 행이 없을 때 안내 문구를 출력하는지 확인한다.
+def test_analysis_prints_message_when_no_rows(capsys):
+    main.분석하고_출력하기([], {"단위": "분"})
+
+    assert "전체 평균: 분석할 행이 없습니다" in capsys.readouterr().out
