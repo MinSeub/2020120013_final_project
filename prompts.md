@@ -325,7 +325,7 @@ def test_analysis_prints_message_when_no_rows(capsys):
 ## 4. refactor — 구조 정리
 
 - **커밋 구간**: refactor
-- **무엇이 막혀서**:
+- **무엇이 막혀서**: 사용하지 않음
 
 **보낸 프롬프트**
 
@@ -337,8 +337,7 @@ def test_analysis_prints_message_when_no_rows(capsys):
 - **그대로 썼나**: 그대로 썼다 / 고쳐서 썼다 / 안 썼다
 - **내가 바꾼 것**:
 - **왜 바꿨나**:
-- **확인한 방법**: (★ `diff before.txt after.txt` 가 깨끗했는지도 적으세요)
-
+- **확인한 방법**: refactoring 후 `diff before.txt after.txt` 가 동일했는지, test.py를 통과할 수 있는지를 통해 확인했다.
 ---
 
 ## 5. feat — 기능 더하기
