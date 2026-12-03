@@ -100,7 +100,7 @@ config.py에
 추가
 ```
 - **왜 바꿨나**: 프롬프트에 적힌 "없는파일"을 파일명 자체로 인식하여 "공부시" 등 경로 상의 파일이 없을 때 KeyError를 출력하는 문제가 발생하여 수정했다.
-- **확인한 방법**: 고친 후 다시 파일이 없을때와, 없는파일.csv, 공부시간.csv에 대해서 각각 filenotfounderror를 출력하는지, 경계값을 정상적으로 출력하는지 확인했다.
+- **확인한 방법**: 고친 후 다시 파일이 없을때와, 공부시간.csv에 대해서 각각 filenotfounderror를 출력하는지, 경계값을 정상적으로 출력하는지 손으로 계산한 값과 비교하여 확인했다.
 
 ---
 
@@ -198,8 +198,9 @@ import main
 import pytest
 
 
-# 현재 설정이 공부시간 데이터와 해당 열·범위를 사용하는지 확인한다.
-def test_config_uses_study_time_settings():
+# 공부시간을 선택하면 해당 설정을 반환하는지 확인한다.
+def test_config_uses_study_time_settings(monkeypatch):
+    monkeypatch.setattr(config, "사용할_도메인", "공부시간")
     설정 = config.설정()
 
     assert 설정["이름"] == "공부시간"
@@ -211,9 +212,17 @@ def test_config_uses_study_time_settings():
     assert 설정["최댓값"] == 600
 
 
+# 등록되지 않은 도메인을 선택하면 FileNotFoundError가 발생하는지 확인한다.
+def test_config_raises_file_not_found_error(monkeypatch):
+    monkeypatch.setattr(config, "사용할_도메인", "")
+
+    with pytest.raises(FileNotFoundError):
+        config.설정()
+
+
 # 정상 CSV를 읽으면 딕셔너리 목록을 반환하는지 확인한다.
-def test_read_returns_rows_from_study_time_csv():
-    경로 = Path(__file__).resolve().parent / config.설정()["파일"]
+def test_read_returns_rows_from_csv():
+    경로 = Path(__file__).resolve().parent / "data" / "공부시간.csv"
     행들 = main.읽기(경로)
 
     assert isinstance(행들, list)
@@ -222,13 +231,16 @@ def test_read_returns_rows_from_study_time_csv():
     assert {"날짜", "과목", "시간"} <= 행들[0].keys()
 
 
-# 없는 파일을 읽을 때 FileNotFoundError가 발생하는지 확인한다.
+# 파일이 실제로 없는 경로에서 FileNotFoundError가 발생하는지 확인한다.
 def test_read_raises_file_not_found_error(tmp_path):
+    경로 = tmp_path / "missing.csv"
+    assert not 경로.exists()
+
     with pytest.raises(FileNotFoundError):
-        main.읽기(tmp_path / "없는파일.csv")
+        main.읽기(경로)
 
 
-# 지정된 과목 별칭은 표준 이름으로 통일하고 나머지는 앞뒤 공백만 제거하는지 확인한다.
+# 과목 별칭은 표준 이름으로, 그 외 과목은 앞뒤 공백만 제거되는지 확인한다.
 @pytest.mark.parametrize(
     ("입력", "기대값"),
     [
@@ -245,7 +257,7 @@ def test_normalize_subject_aliases(입력, 기대값):
     assert main.표준화_분류(입력) == 기대값
 
 
-# 결측·비숫자·범위 밖 시간은 버리고 0과 600은 남기는지 확인한다.
+# 잘못된 시간은 버리고, 경계값 0과 600은 남기는지 확인한다.
 def test_cleaning_counts_invalid_rows_and_keeps_boundaries():
     설정 = {
         "날짜열": "날짜",
@@ -282,9 +294,8 @@ def test_analysis_prints_summary(capsys):
         ("2026-01-02", "수학", 200),
         ("2026-01-03", "영어", 50),
     ]
-    설정 = {"단위": "분"}
 
-    main.분석하고_출력하기(남김, 설정)
+    main.분석하고_출력하기(남김, {"단위": "분"})
     출력 = capsys.readouterr().out
 
     assert "[분류별 합계]" in 출력
@@ -304,17 +315,10 @@ def test_analysis_prints_message_when_no_rows(capsys):
 
 프로젝트 폴더에서 pytest -v로 실행하세요. 이 환경에서는 테스트를 실행하지 않았습니다.
 ```
-- **그대로 썼나**: 고쳐서 썼다.
-- **내가 바꾼 것**: 
-```text
-def test_read_raises_file_not_found_error(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        main.읽기(tmp_path / "없는파일.csv")
-
-->         
-```
-- **왜 바꿨나**: 
-- **확인한 방법**: 눈으로 직접 확인 후 이상한 점을 파악했다. 실제로 config.py에 도메일을 "공부시"로 설정한 후 실행해 보니 FileNotFoundError가 아닌 KeyError이 발생해 수정해였다.
+- **그대로 썼나**: 그대로 썼다.
+- **내가 바꾼 것**: X
+- **왜 바꿨나**: X
+- **확인한 방법**: config.py에 도메인 칸을 비워놓기, 공부시간.csv안에 오류가 생길 만한 케이스 넣기 등 다양한 상황에서 pytest를 진행 후 발생하는 반환되는 오류들이 내가 예상했던 것과 맞는지 확인해보았다.
 
 ---
 
