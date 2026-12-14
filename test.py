@@ -161,3 +161,30 @@ def test_find_subject_prints_only_matching_data_or_not_found(capsys):
 
     main.과목별_데이터_출력하기(남김, "생물", 설정)
     assert "해당하는 데이터가 없습니다." in capsys.readouterr().out
+
+
+# 해당 과목의 그래프를 파일로 저장하고, 데이터가 없을 때 안내하는지 확인한다.
+def test_subject_study_time_chart_saves_file_and_handles_no_data(tmp_path, capsys):
+    남김 = [
+        ("2026-01-02", "수학", 120),
+        ("2026-01-01", "수학", 90),
+        ("2026-01-01", "영어", 60),
+    ]
+
+    그래프경로 = main.과목별_공부시간_그래프_그리기(
+        남김, " MATH ", tmp_path
+    )
+
+    assert 그래프경로 == tmp_path / "수학_공부시간.png"
+    assert 그래프경로.is_file()
+    assert 그래프경로.stat().st_size > 0
+    assert 그래프경로.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert "그래프 저장 위치:" in capsys.readouterr().out
+
+    assert main.과목별_공부시간_그래프_그리기(
+        남김, "생물", tmp_path
+    ) is None
+    assert "해당 과목의 그래프를 그릴 데이터가 없습니다." in (
+        capsys.readouterr().out
+    )
+    assert not (tmp_path / "생물_공부시간.png").exists()

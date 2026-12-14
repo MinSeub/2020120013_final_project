@@ -11,6 +11,8 @@
 """
 import csv
 import os
+import re
+from pathlib import Path
 
 import config
 
@@ -118,6 +120,50 @@ def 과목별_데이터_출력하기(남김, 입력과목, 설정):
             날짜, 과목, format(값, ","), 설정["단위"]))
 
 
+def 과목별_공부시간_그래프_그리기(남김, 입력과목, 저장폴더=None):
+    """과목의 날짜별 공부시간 그래프를 PNG 파일로 저장한다."""
+    결과 = 과목별_데이터_찾기(남김, 입력과목)
+    if not 결과:
+        print("해당 과목의 그래프를 그릴 데이터가 없습니다.")
+        return None
+
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    결과.sort(key=lambda 행: 행[0])
+    날짜들 = [행[0] for 행 in 결과]
+    공부시간들 = [행[2] for 행 in 결과]
+
+    과목 = 결과[0][1]
+    파일명과목 = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", 과목).strip(" .")
+    if not 파일명과목:
+        파일명과목 = "과목"
+
+    if 저장폴더 is None:
+        저장폴더 = Path(__file__).resolve().parent / "graphs"
+    else:
+        저장폴더 = Path(저장폴더)
+    저장폴더.mkdir(parents=True, exist_ok=True)
+    그래프경로 = 저장폴더 / ("%s_공부시간.png" % 파일명과목)
+
+    그림, 축 = plt.subplots(figsize=(10, 5))
+    축.plot(날짜들, 공부시간들, marker="o")
+    축.set_title("Study Time by Date")
+    축.set_xlabel("Date")
+    축.set_ylabel("Study time (minutes)")
+    축.tick_params(axis="x", labelrotation=45)
+    그림.tight_layout()
+    try:
+        그림.savefig(그래프경로, dpi=150)
+    finally:
+        plt.close(그림)
+
+    print("그래프 저장 위치: %s" % 그래프경로)
+    return 그래프경로
+
+
 def 표준화_분류(분류):
     # 별칭 비교 시 공백과 영문 대소문자를 무시한다.
     비교값 = "".join(분류.split()).casefold()
@@ -149,7 +195,11 @@ def main():
 
     분석하고_출력하기(남김, 설정)
     입력과목 = input("\n찾을 과목명을 입력하세요: ")
-    과목별_데이터_출력하기(남김, 입력과목, 설정)
+    if 과목별_데이터_찾기(남김, 입력과목):
+        과목별_데이터_출력하기(남김, 입력과목, 설정)
+        과목별_공부시간_그래프_그리기(남김, 입력과목)
+    else:
+        print("해당하는 데이터가 없습니다.")
 
 
 if __name__ == "__main__":
