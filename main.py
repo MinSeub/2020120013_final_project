@@ -3,12 +3,14 @@
 
 실행
     python3 main.py
+    요약을 본 뒤 찾을 과목명을 입력하면 해당 과목의 정제된 데이터가 출력됩니다.
 
 주의
     이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
 import csv
+import os
 
 import config
 
@@ -19,6 +21,8 @@ def 읽기(경로):
     """CSV 파일을 읽어 사전 목록으로 돌려준다."""
     행들 = []
     try:
+        if not os.path.isabs(경로):
+            경로 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 경로)
         with open(경로, encoding="utf-8") as f:
             for 행 in csv.DictReader(f):
                 행들.append(행)
@@ -91,6 +95,29 @@ def 분석하고_출력하기(남김, 설정):
         print("\n전체 평균: 분석할 행이 없습니다")
 
 
+def 과목별_데이터_찾기(남김, 입력과목):
+    """입력한 과목과 일치하는 정제된 데이터만 돌려준다."""
+    비교과목 = "".join(표준화_분류(입력과목).split()).casefold()
+    return [
+        행 for 행 in 남김
+        if "".join(표준화_분류(행[1]).split()).casefold() == 비교과목
+    ]
+
+
+def 과목별_데이터_출력하기(남김, 입력과목, 설정):
+    """입력한 과목의 정제된 데이터를 출력하거나 없음을 안내한다."""
+    결과 = 과목별_데이터_찾기(남김, 입력과목)
+    if not 결과:
+        print("해당하는 데이터가 없습니다.")
+        return
+
+    print("\n[%s 데이터]" % 결과[0][1])
+    print(" 날짜         과목                 시간")
+    for 날짜, 과목, 값 in 결과:
+        print(" %-12s %-12s %10s %s" % (
+            날짜, 과목, format(값, ","), 설정["단위"]))
+
+
 def 표준화_분류(분류):
     # 별칭 비교 시 공백과 영문 대소문자를 무시한다.
     비교값 = "".join(분류.split()).casefold()
@@ -121,6 +148,8 @@ def main():
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
     분석하고_출력하기(남김, 설정)
+    입력과목 = input("\n찾을 과목명을 입력하세요: ")
+    과목별_데이터_출력하기(남김, 입력과목, 설정)
 
 
 if __name__ == "__main__":

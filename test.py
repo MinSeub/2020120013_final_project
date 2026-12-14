@@ -119,3 +119,45 @@ def test_analysis_prints_message_when_no_rows(capsys):
     main.분석하고_출력하기([], {"단위": "분"})
 
     assert "전체 평균: 분석할 행이 없습니다" in capsys.readouterr().out
+
+
+# 대소문자와 앞뒤 공백이 달라도 같은 과목의 정제 데이터만 찾는지 확인한다.
+@pytest.mark.parametrize(
+    ("입력과목", "기대과목"),
+    [
+        ("  mAtH  ", "수학"),
+        (" ENGLISH ", "영어"),
+        ("  pRoGrAmMiNg  ", "프로그래밍"),
+        ("  sOcIaL sCiEnCe  ", "Social Science"),
+    ],
+)
+def test_find_subject_ignores_case_and_outer_whitespace(입력과목, 기대과목):
+    남김 = [
+        ("2026-01-01", "수학", 100),
+        ("2026-01-02", "영어", 50),
+        ("2026-01-03", "프로그래밍", 60),
+        ("2026-01-04", "Social Science", 70),
+    ]
+
+    assert main.과목별_데이터_찾기(남김, 입력과목) == [
+        행 for 행 in 남김 if 행[1] == 기대과목
+    ]
+
+
+# 찾은 과목 데이터만 출력하고 존재하지 않는 과목은 안내하는지 확인한다.
+def test_find_subject_prints_only_matching_data_or_not_found(capsys):
+    남김 = [
+        ("2026-01-01", "수학", 100),
+        ("2026-01-02", "영어", 50),
+    ]
+    설정 = {"단위": "분"}
+
+    main.과목별_데이터_출력하기(남김, "  MATH  ", 설정)
+    출력 = capsys.readouterr().out
+    assert "수학 데이터" in 출력
+    assert "2026-01-01" in 출력
+    assert "2026-01-02" not in 출력
+    assert "영어" not in 출력
+
+    main.과목별_데이터_출력하기(남김, "생물", 설정)
+    assert "해당하는 데이터가 없습니다." in capsys.readouterr().out
